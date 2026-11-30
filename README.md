@@ -54,8 +54,7 @@ Vercel instead of GitHub Pages.
 ## GitHub Pages
 
 The repository includes `.github/workflows/deploy.yml`, which builds a static export and deploys it to GitHub Pages.
-Enable **Settings → Pages → Source → GitHub Actions** in the repository. The workflow handles the repository base path
-for `sidd-j/Siddhesh_SportSphere` automatically.
+The intended custom domain is `https://siddhesh.mysportsphere.com`.
 
 ## Structure
 
