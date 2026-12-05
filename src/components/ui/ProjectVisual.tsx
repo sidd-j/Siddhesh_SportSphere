@@ -135,7 +135,7 @@ function TurfArt() {
                 {s.t}
               </text>
               <text x="78" y="23" textAnchor="end" fill={selected ? "#8dbb88" : "#5b636e"}>
-                {selected ? "✓" : booked ? "—" : "+"}
+                {selected ? "✓" : booked ? "×" : "+"}
               </text>
             </g>
           );

@@ -1,23 +1,22 @@
-import { Reveal } from "@/components/ui/Reveal";
-import { SectionHeading } from "@/components/ui/SectionHeading";
-import { SpotlightCard } from "@/components/ui/SpotlightCard";
+import { site } from "@/content/site";
+import { GithubIcon, LinkedinIcon } from "@/components/ui/icons";
 
 const glance = [
   { k: "Based in", v: "Mumbai, India" },
   { k: "Education", v: "B.Sc. Computer Science" },
   { k: "Currently", v: "Co-founder, SportsSphere" },
-  { k: "Focus", v: "Backend · QA Automation · Mobile" },
-  { k: "Recognition", v: "1st place, MVM Expogen 2024–25" },
+  { k: "Focus", v: "Backend / QA automation / Mobile" },
+  { k: "Recognition", v: "1st place, MVM Expogen 2024-25" },
 ];
 
 const stats = [
-  { value: "2+", label: "years building & testing software" },
-  { value: "50+", label: "game releases tested" },
-  { value: "5", label: "platforms — Android to Steam" },
-  { value: "4", label: "disciplines, one mindset" },
+  { value: "2+", label: "Years building and testing software" },
+  { value: "50+", label: "Game releases tested" },
+  { value: "5", label: "Platforms, Android to Steam" },
+  { value: "4", label: "Disciplines" },
 ];
 
-// Illustrative test-run output — the "beyond the happy path" idea, made literal.
+// Illustrative test run: "beyond the happy path", made literal.
 const cases = [
   { name: "books a slot and pays", tag: "happy path" },
   { name: "payment gateway times out mid-request", tag: "edge" },
@@ -28,97 +27,62 @@ const cases = [
 
 export function About() {
   return (
-    <section id="about" aria-labelledby="about-title" className="relative py-24 md:py-36">
-      <div className="container-page">
-        <SectionHeading
-          id="about-title"
-          index="01"
-          eyebrow="About"
-          title={
-            <>
-              An engineer who builds it —{" "}
-              <span className="text-fg-subtle">then tries to break it.</span>
-            </>
-          }
-        />
+    <>
+      <h2 className="panel-title">I build software, then I try to break it.</h2>
+      <p className="mt-6 text-[15px] leading-relaxed text-pretty text-fg-muted">
+        Computer Science graduate working across backend engineering, mobile apps, QA automation and game development.
+        Backends in Node.js and PostgreSQL, apps in React Native and Flutter, and a year testing games on Android, iOS,
+        Fire OS, Roku and Steam. What I care about most is reliability: the paths users take when nothing goes to plan.
+        Currently co-building SportsSphere, the sports-tech platform this city is named after.
+      </p>
 
-        <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
-          <div className="lg:col-span-7">
-            <Reveal className="space-y-5 text-[1.0625rem] leading-relaxed text-pretty text-fg-muted">
-              <p>
-                I&apos;m a <strong className="font-medium text-fg">Computer Science graduate</strong> working across
-                the whole life of software — designing backends, building mobile apps, and testing them the way real
-                users and real failures will.
-              </p>
-              <p>
-                I&apos;ve built backend services with <strong className="font-medium text-fg">Node.js and PostgreSQL</strong>,
-                cross-platform apps in <strong className="font-medium text-fg">React Native and Flutter</strong>, and
-                spent a year testing games on Android, iOS, Fire OS, Roku and Steam. That mix gives me a practical feel
-                for how frontend and backend architectures fit together — and where they tend to break.
-              </p>
-              <p>
-                I care most about <strong className="font-medium text-fg">automation and software reliability</strong>.
-                Outside of that, I build games in Unity and keep a close eye on emerging technology.
-              </p>
-            </Reveal>
-
-            <Reveal delay={0.1}>
-              <dl className="mt-12 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.06] sm:grid-cols-4">
-                {stats.map((s) => (
-                  <div key={s.label} className="flex flex-col-reverse gap-1.5 bg-ink-950 p-5">
-                    <dt className="text-[13px] leading-snug text-fg-subtle">{s.label}</dt>
-                    <dd className="text-3xl font-semibold tracking-tight text-fg">{s.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Reveal>
+      <dl className="mt-10 grid grid-cols-2 gap-y-8">
+        {stats.map((s) => (
+          <div key={s.label} className="flex flex-col-reverse gap-2 border-l border-white/15 pr-3 pl-4">
+            <dt className="label text-fg-subtle">{s.label}</dt>
+            <dd className="text-5xl font-light tracking-[-0.05em] text-fg">{s.value}</dd>
           </div>
+        ))}
+      </dl>
 
-          <div className="flex flex-col gap-5 lg:col-span-5">
-            <Reveal delay={0.05}>
-              <SpotlightCard className="p-6">
-                <p className="mb-4 font-mono text-[11px] tracking-[0.16em] text-fg-subtle uppercase">At a glance</p>
-                <dl className="divide-y divide-white/[0.06]">
-                  {glance.map((g) => (
-                    <div key={g.k} className="flex items-baseline justify-between gap-6 py-3 text-sm">
-                      <dt className="shrink-0 text-fg-subtle">{g.k}</dt>
-                      <dd className="text-right text-fg">{g.v}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </SpotlightCard>
-            </Reveal>
-
-            <Reveal delay={0.12}>
-              <figure className="overflow-hidden rounded-2xl border border-white/[0.08] bg-ink-900">
-                <figcaption className="flex items-center gap-2 border-b border-white/[0.06] px-4 py-3">
-                  <span aria-hidden="true" className="flex gap-1.5">
-                    <span className="size-2.5 rounded-full bg-white/10" />
-                    <span className="size-2.5 rounded-full bg-white/10" />
-                    <span className="size-2.5 rounded-full bg-white/10" />
-                  </span>
-                  <span className="ml-2 font-mono text-xs text-fg-subtle">beyond-the-happy-path.spec.ts</span>
-                </figcaption>
-                <ul className="space-y-2 px-4 py-4 font-mono text-[12.5px] leading-relaxed">
-                  {cases.map((c) => (
-                    <li key={c.name} className="flex items-start gap-3">
-                      <span aria-hidden="true" className="text-ok">✓</span>
-                      <span className="flex-1 text-fg-muted">{c.name}</span>
-                      <span className="hidden rounded border border-white/10 px-1.5 text-[10.5px] text-fg-subtle sm:inline">
-                        {c.tag}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="border-t border-white/[0.06] px-4 py-3 font-mono text-xs text-fg-subtle">
-                  <span className="text-ok">{cases.length} passed</span> · 1 happy path, {cases.length - 1} edge
-                  cases
-                </p>
-              </figure>
-            </Reveal>
+      <dl className="mt-10 border-t border-white/10">
+        {glance.map((g) => (
+          <div key={g.k} className="flex items-baseline justify-between gap-6 border-b border-white/10 py-3">
+            <dt className="label text-fg-subtle">{g.k}</dt>
+            <dd className="text-right text-[15px] text-fg">{g.v}</dd>
           </div>
-        </div>
+        ))}
+      </dl>
+
+      <figure className="mt-10 font-mono text-[12.5px] leading-relaxed">
+        <figcaption className="label text-fg">$ npm test beyond-the-happy-path</figcaption>
+        <ul className="mt-4 space-y-1.5">
+          {cases.map((c) => (
+            <li key={c.name} className="grid grid-cols-[3.25rem_1fr_auto] gap-3 text-fg-muted">
+              <span className="text-ok">PASS</span>
+              <span>{c.name}</span>
+              <span className="hidden text-fg-subtle sm:inline">{c.tag}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 text-fg-subtle">
+          Tests: <span className="text-ok">{cases.length} passed</span>, {cases.length} total.
+        </p>
+      </figure>
+
+      <div className="label mt-10 flex flex-wrap gap-x-6 gap-y-3 text-fg">
+        {site.resumes.map((r) => (
+          <a key={r.file} href={r.file} download className="bracket">
+            Resume / {r.label}
+          </a>
+        ))}
+        <a href={site.github} target="_blank" rel="noreferrer" className="bracket">
+          <GithubIcon className="size-3.5" /> GitHub
+        </a>
+        <a href={site.linkedin} target="_blank" rel="noreferrer" className="bracket">
+          <LinkedinIcon className="size-3.5" /> LinkedIn
+        </a>
       </div>
-    </section>
+    </>
   );
 }

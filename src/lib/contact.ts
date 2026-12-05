@@ -8,7 +8,7 @@ export const contactSchema = z.object({
   message: z
     .string()
     .trim()
-    .min(20, "Tell me a little more — at least 20 characters.")
+    .min(20, "Tell me a little more: at least 20 characters.")
     .max(4000, "Please keep it under 4000 characters."),
   // Honeypot: real users never see or fill this field.
   company: z.string().max(200).optional(),

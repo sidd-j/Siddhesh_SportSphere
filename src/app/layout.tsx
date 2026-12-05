@@ -3,22 +3,20 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
 import { site } from "@/content/site";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
+import { Hud } from "@/components/layout/Hud";
 import { Loader } from "@/components/layout/Loader";
-import { CursorFollower } from "@/components/layout/CursorFollower";
 import { MotionProvider } from "@/components/layout/MotionProvider";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"], display: "swap" });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], display: "swap" });
 
-const title = `${site.name} — Software Developer & QA Engineer`;
+const title = `${site.name} | Software Developer & QA Engineer`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
-  title: { default: title, template: `%s · ${site.name}` },
+  title: { default: title, template: `%s | ${site.name}` },
   description: site.description,
-  applicationName: `${site.name} — Portfolio`,
+  applicationName: `${site.name} Portfolio`,
   authors: [{ name: site.name, url: site.url }],
   creator: site.name,
   keywords: [
@@ -54,7 +52,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#080b10",
+  themeColor: "#04060a",
   colorScheme: "dark",
 };
 
@@ -67,18 +65,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: loaderScript }} />
         <noscript>
-          <style>{`.site-loader{display:none}.hero-in,[data-reveal]{opacity:1!important;transform:none!important}`}</style>
+          <style>{`.site-loader{display:none}.hero-in{opacity:1!important;transform:none!important}`}</style>
         </noscript>
       </head>
       <body>
         <Loader />
-        <CursorFollower />
         <MotionProvider>
-          <Navbar />
+          <Hud />
           <main id="main" tabIndex={-1} className="outline-none">
             {children}
           </main>
-          <Footer />
         </MotionProvider>
       </body>
     </html>

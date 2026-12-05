@@ -19,9 +19,9 @@ export const site = {
   tagline:
     "I build reliable software, engineer scalable systems, and test technology beyond the happy path.",
   intro:
-    "Computer Science graduate working across backend engineering, mobile apps, QA automation and game development — currently co-building SportsSphere, a sports-tech platform for turf booking.",
+    "Computer Science graduate working across backend engineering, mobile apps, QA automation and game development. Currently co-building SportsSphere, a sports-tech platform for turf booking.",
   description:
-    "Siddhesh Jadhav — Software Developer, QA Engineer and Backend Developer based in Mumbai. Node.js, PostgreSQL, React Native, Flutter, Selenium, Appium and Unity.",
+    "Siddhesh Jadhav is a Software Developer, QA Engineer and Backend Developer based in Mumbai, working with Node.js, PostgreSQL, React Native, Flutter, Selenium, Appium and Unity.",
   location: "Mumbai, India",
   url: resolveSiteUrl(),
 
@@ -46,13 +46,3 @@ export const site = {
     { label: "Application Security", file: withBasePath("/resume/Siddhesh_Jadhav_AppSec.pdf") },
   ],
 } as const;
-
-export const navItems = [
-  { id: "about", label: "About" },
-  { id: "experience", label: "Experience" },
-  { id: "projects", label: "Projects" },
-  { id: "skills", label: "Skills" },
-  { id: "contact", label: "Contact" },
-] as const;
-
-export type SectionId = (typeof navItems)[number]["id"];
