@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Blender exports: far too large to ship; public/models/city.glb is built from these
+/model-src/

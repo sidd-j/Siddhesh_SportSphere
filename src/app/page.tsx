@@ -1,12 +1,11 @@
 import { site } from "@/content/site";
-import { Hero } from "@/components/sections/Hero";
+import { Intro } from "@/components/sections/Hero";
 import { About } from "@/components/sections/About";
 import { Skills } from "@/components/sections/Skills";
 import { Experience } from "@/components/sections/Experience";
 import { Projects } from "@/components/sections/Projects";
-import { Services } from "@/components/sections/Services";
 import { Contact } from "@/components/sections/Contact";
-import { IslandStage } from "@/components/three/IslandStage";
+import { CityWorld } from "@/components/three/CityWorld";
 
 const personJsonLd = {
   "@context": "https://schema.org",
@@ -39,14 +38,16 @@ export default function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd).replace(/</g, "\\u003c") }}
       />
-      <IslandStage />
-      <Hero />
-      <About />
-      <Experience />
-      <Projects />
-      <Skills />
-      <Services />
-      <Contact />
+      <CityWorld
+        intro={<Intro />}
+        panels={{
+          about: <About />,
+          experience: <Experience />,
+          projects: <Projects />,
+          skills: <Skills />,
+          contact: <Contact />,
+        }}
+      />
     </>
   );
 }

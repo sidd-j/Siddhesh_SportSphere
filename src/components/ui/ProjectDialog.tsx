@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowUpRight, Check, Lock, X } from "lucide-react";
+import { ArrowUpRight, Lock } from "lucide-react";
 import type { Project } from "@/content/portfolio";
+import { CityStage } from "@/components/three/CityStage";
 import { ProjectVisual } from "./ProjectVisual";
 import { GithubIcon } from "./icons";
 import { buttonClass } from "@/lib/ui";
@@ -13,7 +14,7 @@ type Props = { project: Project | null; open: boolean; onClose: () => void };
 
 /**
  * Project details in a native <dialog>: focus is trapped, Esc closes and the page
- * behind becomes inert — all handled by the browser.
+ * behind becomes inert, all handled by the browser.
  */
 export function ProjectDialog({ project, open, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -38,14 +39,14 @@ export function ProjectDialog({ project, open, onClose }: Props) {
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="project-dialog m-auto max-h-[calc(100dvh-2rem)] w-[min(60rem,calc(100%-1.5rem))] max-w-none overflow-hidden rounded-3xl border border-white/10 bg-ink-900 p-0 text-fg shadow-2xl shadow-black/70 backdrop:bg-transparent"
+      className="project-dialog m-auto max-h-[calc(100dvh-2rem)] w-[min(64rem,calc(100%-1.5rem))] max-w-none overflow-hidden border border-white/15 bg-ink-950 p-0 text-fg backdrop:bg-transparent"
     >
-      {project && <DialogBody key={project.id} project={project} onClose={onClose} />}
+      {project && <DialogBody key={project.id} project={project} open={open} onClose={onClose} />}
     </dialog>
   );
 }
 
-function DialogBody({ project: p, onClose }: { project: Project; onClose: () => void }) {
+function DialogBody({ project: p, open, onClose }: { project: Project; open: boolean; onClose: () => void }) {
   const [index, setIndex] = useState(0);
   const gallery = p.gallery ?? [];
   const current = gallery[index];
@@ -57,14 +58,17 @@ function DialogBody({ project: p, onClose }: { project: Project; onClose: () => 
       type="button"
       onClick={onClose}
       aria-label="Close project details"
-      className="absolute top-4 right-4 z-20 grid size-10 place-items-center rounded-full border border-white/10 bg-ink-950/70 text-fg backdrop-blur-md transition-colors hover:bg-ink-800"
+      className="label bracket absolute top-4 right-5 z-20 bg-ink-950/70 px-2 py-1 text-fg backdrop-blur-md"
     >
-      <X className="size-5" aria-hidden="true" />
+      Close
     </button>
     <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain">
       {/* Media */}
-      <div className="relative aspect-[16/9] border-b border-white/[0.06] bg-ink-950">
-        {current ? (
+      <div className="relative aspect-[16/9] border-b border-white/15 bg-ink-900">
+        {p.scene && open ? (
+          // Unmounts on close so the 3D scene never keeps rendering behind the page.
+          <CityStage scene={p.scene} />
+        ) : current ? (
           <Image
             src={current.image}
             alt={current.alt}
@@ -79,7 +83,7 @@ function DialogBody({ project: p, onClose }: { project: Project; onClose: () => 
       </div>
 
       {gallery.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto border-b border-white/[0.06] px-6 py-3 md:px-10" role="group" aria-label="Screenshots">
+        <div className="flex gap-2 overflow-x-auto border-b border-white/15 px-6 py-3 md:px-10" role="group" aria-label="Screenshots">
           {gallery.map((g, i) => (
             <button
               key={i}
@@ -88,7 +92,7 @@ function DialogBody({ project: p, onClose }: { project: Project; onClose: () => 
               aria-label={`Show image ${i + 1} of ${gallery.length}`}
               aria-pressed={i === index}
               className={cn(
-                "relative h-14 w-24 shrink-0 overflow-hidden rounded-lg border transition-[border-color,opacity]",
+                "relative h-14 w-24 shrink-0 overflow-hidden border transition-[border-color,opacity]",
                 i === index ? "border-accent opacity-100" : "border-white/10 opacity-60 hover:opacity-100",
               )}
             >
@@ -101,18 +105,20 @@ function DialogBody({ project: p, onClose }: { project: Project; onClose: () => 
       {/* Body */}
       <div className="grid gap-10 p-6 md:grid-cols-[1fr_16rem] md:p-10">
         <div>
-          <p className="font-mono text-[11px] tracking-[0.14em] text-fg-subtle uppercase">{p.category}</p>
-          <h2 id="project-dialog-title" className="mt-2 text-3xl font-semibold tracking-[-0.03em]">
+          <p className="label text-accent">{p.category}</p>
+          <h2 id="project-dialog-title" className="mt-3 text-4xl leading-none font-light tracking-[-0.045em] uppercase md:text-5xl">
             {p.name}
           </h2>
-          <p className="mt-1 text-fg-muted">{p.tagline}</p>
+          <p className="mt-3 text-fg-muted">{p.tagline}</p>
           <p className="mt-6 leading-relaxed text-pretty text-fg-muted">{p.summary}</p>
 
-          <h3 className="mt-8 font-mono text-[11px] tracking-[0.14em] text-fg-subtle uppercase">Highlights</h3>
+          <h3 className="label mt-10 text-fg-subtle">Highlights</h3>
           <ul className="mt-4 space-y-3">
-            {p.highlights.map((h) => (
-              <li key={h} className="flex gap-3 text-[15px] leading-relaxed text-fg-muted">
-                <Check className="mt-1 size-4 shrink-0 text-accent" aria-hidden="true" />
+            {p.highlights.map((h, i) => (
+              <li key={h} className="flex gap-4 text-[15px] leading-relaxed text-fg-muted">
+                <span aria-hidden="true" className="label mt-1 shrink-0 text-accent">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
                 {h}
               </li>
             ))}
@@ -121,10 +127,10 @@ function DialogBody({ project: p, onClose }: { project: Project; onClose: () => 
 
         <aside className="space-y-8">
           <div>
-            <h3 className="font-mono text-[11px] tracking-[0.14em] text-fg-subtle uppercase">Stack</h3>
-            <ul className="mt-3 flex flex-wrap gap-1.5">
+            <h3 className="label text-fg-subtle">Stack</h3>
+            <ul className="mt-3 border-t border-white/15">
               {p.stack.map((t) => (
-                <li key={t} className="rounded-md border border-white/[0.07] bg-white/[0.03] px-2 py-0.5 font-mono text-xs text-fg-muted">
+                <li key={t} className="border-b border-white/15 py-2 text-[15px] text-fg-muted">
                   {t}
                 </li>
               ))}
@@ -132,7 +138,7 @@ function DialogBody({ project: p, onClose }: { project: Project; onClose: () => 
           </div>
 
           <div>
-            <h3 className="font-mono text-[11px] tracking-[0.14em] text-fg-subtle uppercase">Links</h3>
+            <h3 className="label text-fg-subtle">Links</h3>
             <div className="mt-3 flex flex-col gap-2">
               {p.github && (
                 <a href={p.github} target="_blank" rel="noreferrer" className={buttonClass("secondary", "justify-start")}>
@@ -147,7 +153,7 @@ function DialogBody({ project: p, onClose }: { project: Project; onClose: () => 
                 </a>
               )}
               {!p.github && !p.demo && (
-                <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 text-sm leading-relaxed text-fg-muted">
+                <div className="border border-white/15 p-4 text-sm leading-relaxed text-fg-muted">
                   <p className="flex items-center gap-2 font-medium text-fg">
                     <Lock className="size-3.5 text-fg-subtle" aria-hidden="true" /> No public repo or demo yet
                   </p>
@@ -155,9 +161,9 @@ function DialogBody({ project: p, onClose }: { project: Project; onClose: () => 
                   <a
                     href="#contact"
                     onClick={onClose}
-                    className="mt-3 inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline"
+                    className="label bracket mt-4 text-accent"
                   >
-                    Request a walkthrough <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                    Request a walkthrough
                   </a>
                 </div>
               )}

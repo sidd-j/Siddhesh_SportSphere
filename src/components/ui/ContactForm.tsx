@@ -2,7 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, CircleCheck, LoaderCircle } from "lucide-react";
+import { CircleCheck, LoaderCircle } from "lucide-react";
 import { contactSchema, type ContactField, type ContactInput } from "@/lib/contact";
 import { site } from "@/content/site";
 import { buttonClass } from "@/lib/ui";
@@ -39,7 +39,7 @@ export function ContactForm() {
   };
 
   const mailtoHref = `mailto:${site.email}?subject=${encodeURIComponent(values.subject)}&body=${encodeURIComponent(
-    `${values.message}\n\n— ${values.name} (${values.email})`,
+    `${values.message}\n\n${values.name} (${values.email})`,
   )}`;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -61,7 +61,7 @@ export function ContactForm() {
   }
 
   return (
-    <div className="glass relative overflow-hidden rounded-3xl p-6 sm:p-8">
+    <div className="relative">
       <AnimatePresence mode="wait" initial={false}>
         {status.kind === "sent" ? (
           <motion.div
@@ -76,7 +76,7 @@ export function ContactForm() {
               <CircleCheck className="size-7" aria-hidden="true" />
             </span>
             <h3 className="mt-6 text-2xl font-semibold tracking-tight">Message sent</h3>
-            <p className="mt-2 max-w-sm text-fg-muted">Thanks for reaching out — I&apos;ll reply to your email soon.</p>
+            <p className="mt-2 max-w-sm text-fg-muted">Thanks for reaching out. I&apos;ll reply to your email soon.</p>
             <button type="button" onClick={() => setStatus({ kind: "idle" })} className={buttonClass("secondary", "mt-8")}>
               Send another
             </button>
@@ -90,9 +90,9 @@ export function ContactForm() {
             onSubmit={onSubmit}
             noValidate
             aria-describedby={`${uid}-status`}
-            className="space-y-5"
+            className="space-y-8"
           >
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-8 sm:grid-cols-2">
               {fields.map((f) => (
                 <Field
                   key={f.name}
@@ -135,7 +135,7 @@ export function ContactForm() {
               />
             </Field>
 
-            {/* Honeypot — hidden from people and assistive tech, catches naive bots */}
+            {/* Honeypot: hidden from people and assistive tech, catches naive bots */}
             <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
               <label htmlFor={`${uid}-company`}>Company</label>
               <input
@@ -174,7 +174,7 @@ export function ContactForm() {
                 ) : (
                   <>
                     Send message
-                    <ArrowRight className="size-4 transition-transform duration-300 group-hover/btn:translate-x-0.5" aria-hidden="true" />
+                    <span aria-hidden="true" className="transition-transform duration-300 group-hover/btn:translate-x-0.5">→</span>
                   </>
                 )}
               </button>
@@ -188,9 +188,9 @@ export function ContactForm() {
 
 function inputClass(invalid: boolean) {
   return cn(
-    "h-12 w-full rounded-xl border bg-ink-950/60 px-4 text-[15px] text-fg placeholder:text-fg-subtle/80 transition-[border-color,box-shadow,background-color] duration-200 outline-none",
-    "focus:border-accent/60 focus:bg-ink-950 focus:shadow-[0_0_0_4px_rgb(124_199_199/0.14)] focus-visible:outline-none",
-    invalid ? "border-red-400/60" : "border-white/10 hover:border-white/20",
+    "h-12 w-full border-0 border-b bg-transparent px-0 text-lg font-light text-fg placeholder:text-fg-subtle/70 transition-[border-color] duration-300 outline-none",
+    "focus:border-accent focus-visible:outline-none",
+    invalid ? "border-red-400/70" : "border-white/20 hover:border-white/40",
   );
 }
 
@@ -209,7 +209,7 @@ function Field({
 }) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-2 block text-sm font-medium text-fg-muted">
+      <label htmlFor={id} className="label block text-fg-subtle">
         {label}
       </label>
       {children}

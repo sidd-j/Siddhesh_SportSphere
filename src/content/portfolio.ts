@@ -3,6 +3,7 @@ import type { StaticImageData } from "next/image";
 import staysync1 from "@/assets/projects/staysync1.webp";
 import staysync2 from "@/assets/projects/ss2.webp";
 import laundry from "@/assets/projects/laundry.jpg";
+import sportsphereCity from "@/assets/projects/sportsphere-city.webp";
 import worTitle from "@/assets/projects/demo1.webp";
 import worDialogue from "@/assets/projects/demo4.webp";
 import wor2 from "@/assets/projects/wor2.webp";
@@ -88,7 +89,7 @@ export const experience: Experience[] = [
   {
     company: "Rendered Ideas",
     role: "Game Tester",
-    period: "Mar 2025 — Mar 2026",
+    period: "Mar 2025 → Mar 2026",
     points: [
       "Tested games across Android, iOS, Amazon Fire OS, Roku and Steam.",
       "Identified, documented and tracked defects using Mantis Bug Tracker.",
@@ -99,7 +100,7 @@ export const experience: Experience[] = [
   {
     company: "Prostar Technologies",
     role: "Backend Developer · Freelance",
-    period: "May 2024 — Jan 2025",
+    period: "May 2024 → Jan 2025",
     points: [
       "Developed backend functionality for a laundry management application.",
       "Worked with Node.js and PostgreSQL.",
@@ -118,6 +119,14 @@ export type ProjectVisual =
   | { kind: "cover"; image: StaticImageData; alt: string } // full-bleed artwork
   | { kind: "art"; art: "turf" | "detection" }; // custom generated visual
 
+/** Interactive 3D scene shown in the project dialog. */
+export type ProjectScene = {
+  poster: StaticImageData;
+  alt: string;
+  size: string;
+  credit: string;
+};
+
 export type Project = {
   id: string;
   name: string;
@@ -128,6 +137,7 @@ export type Project = {
   stack: string[];
   visual: ProjectVisual;
   gallery?: { image: StaticImageData; alt: string }[];
+  scene?: ProjectScene;
   /** Leave undefined until a public URL exists — the UI says so instead of inventing one. */
   github?: string;
   demo?: string;
@@ -142,7 +152,7 @@ export const projects: Project[] = [
     tagline: "Residential Management Platform",
     category: "Mobile · Full-stack",
     summary:
-      "A residential management platform for housing societies — resident payments, staff records and notifications in one Flutter app, served by a Node.js and Express API on PostgreSQL.",
+      "A residential management platform for housing societies. Resident payments, staff records and notifications live in one Flutter app, served by a Node.js and Express API on PostgreSQL.",
     highlights: [
       "Flutter mobile app covering maintenance payments, approvals and staff profiles with QR identity cards.",
       "Node.js + Express.js REST backend with a PostgreSQL data model.",
@@ -164,7 +174,7 @@ export const projects: Project[] = [
     tagline: "Sports Booking Platform",
     category: "Sports-tech · Co-founded",
     summary:
-      "Sports facility discovery and turf booking — a React Native app for players with booking and payment workflows, and an admin system for venue operators.",
+      "Sports facility discovery and turf booking: a React Native app for players with booking and payment workflows, and an admin system for venue operators.",
     highlights: [
       "Facility discovery and slot-based turf booking.",
       "React Native application for players.",
@@ -173,6 +183,12 @@ export const projects: Project[] = [
     ],
     stack: ["React Native", "Firebase", "Payments", "Admin Panel"],
     visual: { kind: "art", art: "turf" },
+    scene: {
+      poster: sportsphereCity,
+      alt: "Low-rise and high-rise city blocks carrying SportsSphere signs, with streets, trees and street lamps",
+      size: "4 MB",
+      credit: "City built with Buildify in Blender",
+    },
     accent: "#8dbb88",
     featured: true,
   },
@@ -182,7 +198,7 @@ export const projects: Project[] = [
     tagline: "Service & Pricing Management App",
     category: "Mobile · Backend",
     summary:
-      "A Flutter application for running a laundry business, backed by a Node.js API and PostgreSQL — including a service catalogue with item-level pricing.",
+      "A Flutter application for running a laundry business, backed by a Node.js API and PostgreSQL, including a service catalogue with item-level pricing.",
     highlights: [
       "Flutter client with a manageable service catalogue (add, edit, remove items and prices).",
       "Node.js backend exposing the app's workflows as APIs.",
@@ -198,11 +214,11 @@ export const projects: Project[] = [
     tagline: "Single-player RPG",
     category: "Game · Unity",
     summary:
-      "An RPG built in Unity — gameplay systems, mechanics and hand-built environments, where the player defeats four dragons to uncover the truth.",
+      "An RPG built in Unity: gameplay systems, mechanics and hand-built environments, where the player defeats four dragons to uncover the truth.",
     highlights: [
       "Game mechanics and gameplay systems built in Unity with C#.",
       "NPC behaviour driven by state machines, with dialogue and trade systems.",
-      "Day–night cycle, spatial audio and hand-built environments.",
+      "Day and night cycle, spatial audio and hand-built environments.",
     ],
     stack: ["Unity", "C#", "Blender"],
     visual: { kind: "cover", image: worTitle, alt: "Whispers of Ruins title screen over ancient ruins" },
