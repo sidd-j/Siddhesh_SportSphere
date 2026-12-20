@@ -10,70 +10,194 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { withBasePath } from "@/lib/sitePath";
-import { zones, type Zone, type ZoneId } from "./zones";
+import { OVERVIEW, zones, type Zone, type ZoneId } from "./zones";
 
 /**
- * Atmosphere around the city: a deep navy backdrop, a cyan halo, wet reflective ground,
- * particles and bloom.
+ * Atmosphere around the city: deep blue space with nebula and a planet, a glow under the
+ * floating base, wet reflective ground, particles and bloom.
  *
  * Reflections: "Rogland Clear Night" by Poly Haven (CC0). The 1k HDR is not shown; it only
  * gives the glossy ground, roads and roofs something to catch.
  */
-export const FOG = "#0a1426";
+export const FOG = "#0a1630";
 const ICE = new THREE.Color("#7fd8ff");
-const CYAN = new THREE.Color("#22c8ff");
 
-/** Screen-space navy gradient behind everything, brightest just above the city. */
-function backdropTexture() {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 256;
-  const g = c.getContext("2d")!;
-  const grad = g.createRadialGradient(140, 96, 0, 128, 110, 190);
-  grad.addColorStop(0, "#123058");
-  grad.addColorStop(0.45, "#0b1b36");
-  grad.addColorStop(1, "#040812");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 256, 256);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
+/* ------------------------------------------------------------------ */
+/*  Space: star panorama, blue nebula and a planet, all on one dome     */
+/* ------------------------------------------------------------------ */
+
+/** Turns the star panorama so its Milky Way band crosses the sky behind the city. */
+const STAR_ROTATION = new THREE.Euler(0.35, 1.45, 0.2);
+/** Where things sit in the overview, in screen units (-1..1 from the centre). */
+const PLANET_AT = [-0.66, 0.66] as const;
+const PLANET_RADIUS = THREE.MathUtils.degToRad(5.5);
+const NEBULA_AT = [0.15, 0.25] as const;
+
+/** World direction through a point on the overview camera's screen. */
+function overviewDir(sx: number, sy: number) {
+  const cam = new THREE.PerspectiveCamera(OVERVIEW.fov, 16 / 9, 1, 10);
+  cam.position.set(...OVERVIEW.p);
+  cam.lookAt(...OVERVIEW.t);
+  cam.updateMatrixWorld();
+  return new THREE.Vector3(sx, sy, 0.5).unproject(cam).sub(cam.position).normalize();
+}
+
+const skyShader = {
+  vertexShader: /* glsl */ `
+    varying vec3 vDir;
+    void main() {
+      vDir = position;
+      // centred on whichever camera draws it, on the far plane, behind everything
+      vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+      gl_Position = p.xyww;
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D uStars;
+    uniform float uStarMix;
+    uniform mat3 uStarRot;
+    uniform vec3 uPlanet;
+    uniform float uPlanetR;
+    uniform vec3 uLight;
+    uniform vec3 uNebula;
+    uniform vec3 uDeep;
+    uniform vec3 uBlue;
+    uniform vec3 uCyan;
+    uniform vec3 uViolet;
+    varying vec3 vDir;
+
+    float hash(vec3 p) {
+      p = fract(p * 0.3183099 + 0.1);
+      p *= 17.0;
+      return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+    float noise(vec3 x) {
+      vec3 i = floor(x);
+      vec3 f = fract(x);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+                 mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+    }
+    float fbm(vec3 p) {
+      float s = 0.0;
+      float a = 0.5;
+      for (int i = 0; i < 5; i++) {
+        s += a * noise(p);
+        p = p * 2.03 + vec3(1.7, 9.2, 3.1);
+        a *= 0.5;
+      }
+      return s;
+    }
+
+    void main() {
+      vec3 d = normalize(vDir);
+
+      // deep navy, lifted toward the glow behind the city
+      float toward = max(dot(d, uNebula), 0.0);
+      vec3 col = uDeep * (0.22 + 0.78 * pow(toward, 1.5));
+      col += uBlue * 0.08 * pow(toward, 5.0);
+
+      // nebula: soft blue clouds with brighter cyan wisps and a little violet
+      float n = fbm(d * 2.4);
+      float w = fbm(d * 5.5 + vec3(n * 2.0));
+      float cloud = smoothstep(0.45, 0.85, n) * (0.3 + 0.7 * pow(toward, 2.0));
+      col += uBlue * cloud * 0.09;
+      col += uCyan * smoothstep(0.6, 0.9, w) * cloud * 0.05;
+      col += uViolet * smoothstep(0.55, 0.8, fbm(d * 3.1 + 4.0)) * 0.025 * (1.0 - toward);
+
+      // stars from the panorama, with its own faint dust
+      vec3 sd = uStarRot * d;
+      vec2 uv = vec2(atan(sd.z, sd.x) * 0.15915494 + 0.5, asin(clamp(sd.y, -1.0, 1.0)) * 0.31830989 + 0.5);
+      vec3 stars = texture2D(uStars, uv).rgb;
+      col += stars * uStarMix * 0.9;
+
+      // planet: night side, a lit limb toward the light and a thin blue atmosphere
+      float ang = acos(clamp(dot(d, uPlanet), -1.0, 1.0));
+      float px = fwidth(ang) * 1.5;
+      vec3 right = normalize(cross(uPlanet, vec3(0.0, 1.0, 0.0)));
+      vec3 up = cross(right, uPlanet);
+      vec2 q = vec2(dot(d, right), dot(d, up)) / sin(uPlanetR);
+      float r2 = dot(q, q);
+      float disk = 1.0 - smoothstep(uPlanetR - px, uPlanetR + px, ang);
+      vec3 nrm = vec3(q, sqrt(max(1.0 - r2, 0.0)));
+      vec3 L = normalize(uLight);
+      float lit = max(dot(nrm, L), 0.0);
+      float bands = fbm(vec3(q * 3.0, 1.3)) * 0.6 + fbm(vec3(q.x * 1.5, q.y * 9.0, 4.0)) * 0.4;
+      vec3 surface = mix(vec3(0.004, 0.012, 0.035), vec3(0.02, 0.06, 0.16), bands);
+      surface += uBlue * pow(lit, 1.6) * (0.08 + 0.2 * bands);
+      float rim = pow(clamp(1.0 - nrm.z, 0.0, 1.0), 4.0);
+      surface += uCyan * rim * (0.03 + 0.9 * smoothstep(0.0, 0.8, dot(normalize(q + 1e-4), L.xy)));
+      // stars don't show through the planet
+      col = mix(col, surface, disk);
+
+      // atmosphere glow outside the disk, strongest on the lit side
+      float out_ = max(ang - uPlanetR, 0.0) / uPlanetR;
+      float side = 0.1 + 0.9 * smoothstep(-0.2, 0.8, dot(normalize(q + 1e-4), L.xy));
+      col += (uCyan * 0.5 * exp(-out_ * 14.0) + uBlue * 0.05 * exp(-out_ * 2.5)) * side * (1.0 - disk);
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+};
+
+/** The canvas camera enables this layer; the mirror's camera does not. */
+export const SKY_LAYER = 1;
+
+function blackTexture() {
+  const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  t.needsUpdate = true;
   return t;
 }
 
-/** Turns the panorama: Y sets where the planet sits around the city, X tilts it up or down. */
-const SPACE_ROTATION = new THREE.Euler(-0.22, -2.0, 0);
-/** Under 1 so the planet stays behind the city rather than competing with it. */
-const SPACE_INTENSITY = 0.18;
-
 /**
- * The navy gradient shows while "Artificial planet close" (graded from the HDR into a WebP,
- * 8k on desktop, 4k on phones) loads, then the space panorama fades in over it. In the WebP
- * the planet is shrunk from the HDR's ~97 degrees to ~7 and placed up and to the right of the
- * city in the overview; the space it filled is patched with star field from the same panorama.
+ * Deep blue space around the city: nebula and a planet drawn in a shader, over the star field
+ * of "Artificial planet close" (graded from the HDR into a WebP, 8k on desktop, 4k on phones),
+ * which fades in once it loads. The dome follows the camera, so it reads as infinitely far.
  */
 export function Backdrop({ compact }: { compact: boolean }) {
   const get = useThree((s) => s.get);
-  const fade = useRef<{ tex: THREE.Texture | null; t: number }>({ tex: null, t: 0 });
+  const ref = useRef<THREE.Mesh>(null);
+  const fade = useRef(1);
+
+  const material = useMemo(() => {
+    const planet = overviewDir(...PLANET_AT);
+    // light from the city's side of the sky: the planet's lit limb faces the block
+    const light = new THREE.Vector3(0.75, -0.25, 0.45);
+    return new THREE.ShaderMaterial({
+      ...skyShader,
+      uniforms: {
+        uStars: { value: blackTexture() },
+        uStarMix: { value: 0 },
+        uStarRot: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(STAR_ROTATION)) },
+        uPlanet: { value: planet },
+        uPlanetR: { value: PLANET_RADIUS },
+        uLight: { value: light },
+        uNebula: { value: overviewDir(...NEBULA_AT) },
+        uDeep: { value: new THREE.Color("#0b1d44") },
+        uBlue: { value: new THREE.Color("#2a6fd6") },
+        uCyan: { value: new THREE.Color("#4fd8ff") },
+        uViolet: { value: new THREE.Color("#5a3fb0") },
+      },
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+    });
+  }, []);
 
   useEffect(() => {
     const { scene, invalidate } = get();
     let alive = true;
     let env: THREE.DataTexture | null = null;
-    let space: THREE.Texture | null = null;
-    const bg = backdropTexture();
-    scene.background = bg;
-    scene.backgroundIntensity = 1;
-    scene.environmentIntensity = 0.35;
+    let stars: THREE.Texture | null = null;
+    scene.background = null;
+    scene.environmentIntensity = 0.4;
     new THREE.TextureLoader().load(withBasePath(compact ? "/env/space-4k.webp" : "/env/space-8k.webp"), (t) => {
       if (!alive) return t.dispose();
-      t.mapping = THREE.EquirectangularReflectionMapping;
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 4;
-      space = t;
-      scene.background = t;
-      scene.backgroundRotation.copy(SPACE_ROTATION);
-      scene.backgroundIntensity = 0;
-      fade.current = { tex: t, t: 0 };
+      stars = t;
+      material.uniforms.uStars.value = t;
+      fade.current = 0;
       invalidate();
     });
     new HDRLoader().load(withBasePath("/env/rogland_clear_night_1k.hdr"), (t) => {
@@ -85,68 +209,125 @@ export function Backdrop({ compact }: { compact: boolean }) {
     });
     return () => {
       alive = false;
-      if (scene.background === bg || scene.background === space) scene.background = null;
       if (scene.environment === env) scene.environment = null;
-      bg.dispose();
-      space?.dispose();
+      if (material.uniforms.uStars.value === stars) material.uniforms.uStars.value = blackTexture();
+      stars?.dispose();
       env?.dispose();
     };
-  }, [get, compact]);
+  }, [get, compact, material]);
 
-  useFrame(({ scene, invalidate }, dt) => {
-    const f = fade.current;
-    if (!f.tex || f.t >= 1) return;
-    f.t = Math.min(1, f.t + dt / 1.2);
-    scene.backgroundIntensity = SPACE_INTENSITY * f.t * f.t * (3 - 2 * f.t);
+  useEffect(() => () => material.dispose(), [material]);
+
+  useFrame(({ invalidate }, dt) => {
+    const u = (ref.current?.material as THREE.ShaderMaterial | undefined)?.uniforms;
+    if (!u || fade.current >= 1) return;
+    const f = (fade.current = Math.min(1, fade.current + dt / 1.2));
+    u.uStarMix.value = f * f * (3 - 2 * f);
     invalidate();
   });
 
-  return null;
+  return (
+    // layer 1: seen by the main camera, left out of the wet ground's mirror pass
+    <mesh ref={ref} material={material} renderOrder={-10} frustumCulled={false} layers={SKY_LAYER}>
+      <sphereGeometry args={[100, 64, 32]} />
+    </mesh>
+  );
 }
 
-/**
- * A thin cyan arc behind the block, like the rim of a glass dome. It always faces the
- * camera and sits a little behind the city's centre, fading out toward its ends.
- */
-const HALO_FWD = new THREE.Vector3();
+/* ------------------------------------------------------------------ */
+/*  Base glow: light spilling off the floating slab into space          */
+/* ------------------------------------------------------------------ */
 
-export function Halo({ center, radius }: { center: [number, number, number]; radius: number }) {
-  const ref = useRef<THREE.Line>(null);
-  const line = useMemo(() => {
-    const n = 180;
-    const pos = new Float32Array((n + 1) * 3);
-    const col = new Float32Array((n + 1) * 4);
-    for (let i = 0; i <= n; i++) {
-      const a = THREE.MathUtils.lerp(0.06, Math.PI - 0.06, i / n);
-      pos.set([Math.cos(a) * radius, Math.sin(a) * radius, 0], i * 3);
-      const fade = Math.pow(Math.sin(a), 1.6);
-      col.set([CYAN.r, CYAN.g, CYAN.b, 0.55 * fade], i * 4);
+const baseGlowShader = {
+  vertexShader: /* glsl */ `
+    varying vec2 vP;
+    void main() {
+      vP = position.xy;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    geometry.setAttribute("color", new THREE.BufferAttribute(col, 4));
-    const material = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false });
-    return new THREE.Line(geometry, material);
-  }, [radius]);
+  `,
+  fragmentShader: /* glsl */ `
+    uniform vec3 uColor;
+    uniform float uHalf;
+    uniform float uReach;
+    varying vec2 vP;
+    void main() {
+      // distance outside the slab's square outline (rounded corners)
+      vec2 q = abs(vP) - vec2(uHalf - 4.0);
+      float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 4.0;
+      float near = exp(-max(d, 0.0) / (uReach * 0.16));
+      float far = exp(-max(d, 0.0) / (uReach * 0.5));
+      float g = near * 0.9 + far * 0.25;
+      // gone well before the plane's own edge
+      g *= 1.0 - smoothstep(uReach * 0.6, uReach * 1.6, d);
+      // the slab hides the middle anyway; keep it from lighting fog from below
+      g *= smoothstep(-30.0, 0.0, d) * 0.85 + 0.15;
+      gl_FragColor = vec4(uColor * g, 1.0);
+    }
+  `,
+};
+
+/**
+ * The block floats in space: a cyan glow spreads beneath it from the lit rim, and a bright
+ * line traces the slab's lower edge (the model lights the upper one) so it reads as a thick, lit plinth.
+ */
+export function BaseGlow({ center, half, bottom }: { center: [number, number]; half: number; bottom: number }) {
+  const glow = useMemo(() => {
+    const material = new THREE.ShaderMaterial({
+      ...baseGlowShader,
+      uniforms: {
+        uColor: { value: new THREE.Color("#1b9dff").multiplyScalar(0.55) },
+        uHalf: { value: half },
+        uReach: { value: half * 0.9 },
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+    });
+    const size = half * 2 + half * 3.5;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), material);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(center[0], bottom - 10, center[1]);
+    return mesh;
+  }, [center, half, bottom]);
+
+  const edges = useMemo(() => {
+    const [cx, cz] = center;
+    const ring = (y: number) => [
+      [cx - half, y, cz - half],
+      [cx + half, y, cz - half],
+      [cx + half, y, cz + half],
+      [cx - half, y, cz + half],
+      [cx - half, y, cz - half],
+    ];
+    const lines = [ring(bottom)].map((pts) => {
+      const g = new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(...(p as [number, number, number]))));
+      return new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(0.35, 1.6, 2.6), toneMapped: false, fog: false }));
+    });
+    return lines;
+  }, [center, half, bottom]);
+
   useEffect(
     () => () => {
-      line.geometry.dispose();
-      (line.material as THREE.Material).dispose();
+      glow.geometry.dispose();
+      (glow.material as THREE.Material).dispose();
+      for (const l of edges) {
+        l.geometry.dispose();
+        (l.material as THREE.Material).dispose();
+      }
     },
-    [line],
+    [glow, edges],
   );
 
-  useFrame(({ camera }) => {
-    const l = ref.current;
-    if (!l) return;
-    camera.getWorldDirection(HALO_FWD);
-    HALO_FWD.y = 0;
-    HALO_FWD.normalize();
-    l.position.set(center[0], center[1], center[2]).addScaledVector(HALO_FWD, radius * 0.35);
-    l.quaternion.copy(camera.quaternion);
-  });
-
-  return <primitive ref={ref} object={line} renderOrder={-1} />;
+  return (
+    <>
+      <primitive object={glow} renderOrder={0} />
+      {edges.map((l, i) => (
+        <primitive key={i} object={l} />
+      ))}
+    </>
+  );
 }
 
 /**
