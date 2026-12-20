@@ -104,6 +104,11 @@ export function Hud() {
         <Clock />
       </div>
 
+      {/* left edge: credit for the city, read bottom to top */}
+      <p className="label absolute top-1/2 left-[calc(var(--edge)/2)] hidden -translate-x-1/2 -translate-y-1/2 -rotate-90 whitespace-nowrap text-fg-subtle md:block">
+        3D art by <span className="text-fg">{site.name}</span> / made in Blender
+      </p>
+
       <AnimatePresence>
         {open && (
           <motion.div
@@ -143,6 +148,9 @@ export function Hud() {
                   Resume / {r.label}
                 </a>
               ))}
+              <p className="mt-4 text-fg-subtle">
+                3D art by <span className="text-fg">{site.name}</span> / made in Blender
+              </p>
             </div>
           </motion.div>
         )}

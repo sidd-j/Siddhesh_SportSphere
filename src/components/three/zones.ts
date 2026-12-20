@@ -4,7 +4,7 @@
  *
  * box     clickable volume [x0, x1, z0, z1, height]
  * roof    roof height under the billboard
- * board   billboard centre and size; it turns to face the overview camera
+ * board   billboard centre and size; it turns to face the camera
  * view    camera framing when the section is open: distance from the billboard and how far
  *         below the billboard the camera aims
  */
@@ -25,12 +25,15 @@ export type Zone = {
 };
 
 /**
- * Building views are set back toward this point, higher than the overview camera, so they look
- * down past the front towers. The overview sits lower so the sky shows above the city.
+ * Building views are set back toward this point so they look down past the front towers.
  */
 const ZONE_EYE: [number, number, number] = [-215, 190, -205];
 
-export const OVERVIEW = { p: [-210, 107, -200] as [number, number, number], t: [10, 70, 24] as [number, number, number], fov: 38 };
+/**
+ * The overview looks down on the block at about 30 degrees, from its front corner, so the whole
+ * base reads as a lit diamond floating in space with the towers rising off it.
+ */
+export const OVERVIEW = { p: [-235, 248, -219] as [number, number, number], t: [10, 48, 26] as [number, number, number], fov: 38 };
 
 export const zones: Zone[] = [
   {
@@ -102,9 +105,4 @@ export function zoneView(z: Zone) {
   const len = Math.hypot(dx, dy, dz);
   const p: [number, number, number] = [t[0] + (dx / len) * z.view.dist, t[1] + (dy / len) * z.view.dist * 0.6, t[2] + (dz / len) * z.view.dist];
   return { p, t };
-}
-
-/** Billboards turn to face the overview camera (rotation about Y). */
-export function boardYaw(z: Zone) {
-  return Math.atan2(OVERVIEW.p[0] - z.board.p[0], OVERVIEW.p[2] - z.board.p[2]);
 }

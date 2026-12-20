@@ -36,6 +36,7 @@ export function CityWorld({ intro, panels }: Props) {
   const pointerRef = useRef<Pointer>({ x: 0, y: 0 });
   const kickRef = useRef<(() => void) | null>(null);
   const anchorRef = useRef<AnchorFn | null>(null);
+  const resetRef = useRef<(() => void) | null>(null);
   const tipRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -92,6 +93,7 @@ export function CityWorld({ intro, panels }: Props) {
                 pointerRef={pointerRef}
                 kickRef={kickRef}
                 anchorRef={anchorRef}
+                resetRef={resetRef}
                 compact={compact}
                 reducedMotion={reduced}
                 onReady={onReady}
@@ -124,6 +126,28 @@ export function CityWorld({ intro, panels }: Props) {
 
       <div className={cn("transition-opacity duration-500", active ? "pointer-events-none opacity-0" : "opacity-100")} aria-hidden={active ? true : undefined}>
         {intro}
+      </div>
+
+      {/* how to move around, while the city is free to explore (desktop) */}
+      <div
+        className={cn(
+          "label hud-text fixed bottom-6 left-1/2 z-40 hidden -translate-x-1/2 items-center gap-5 whitespace-nowrap text-fg-subtle transition-opacity duration-500 md:flex",
+          ready && !active ? "opacity-100" : "pointer-events-none opacity-0",
+        )}
+        aria-hidden={!ready || active ? true : undefined}
+      >
+        <span>
+          <span className="text-fg">Drag</span> rotate
+        </span>
+        <span>
+          <span className="text-fg">Right-drag</span> pan
+        </span>
+        <span>
+          <span className="text-fg">Scroll</span> zoom
+        </span>
+        <button type="button" onClick={() => resetRef.current?.()} className="bracket text-fg-muted hover:text-fg">
+          Reset view
+        </button>
       </div>
 
       <Leader active={active} anchorRef={anchorRef} kickRef={kickRef} />

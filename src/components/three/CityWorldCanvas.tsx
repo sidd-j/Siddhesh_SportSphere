@@ -7,8 +7,9 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { withBasePath } from "@/lib/sitePath";
 import { restyleCity } from "./cityLook";
-import { Backdrop, FOG, Glow, Halo, Motes, Sparks, WetGround } from "./CityAtmosphere";
-import { OVERVIEW, boardYaw, zoneById, zoneView, zones, type Zone, type ZoneId } from "./zones";
+import { Backdrop, BaseGlow, FOG, Glow, Motes, SKY_LAYER, Sparks, WetGround } from "./CityAtmosphere";
+import { CLICK_SLOP, Navigator, isSteering, makeNav, navView, resetNav, type Nav } from "./navigation";
+import { OVERVIEW, zoneById, zoneView, zones, type Zone, type ZoneId } from "./zones";
 
 const MODEL_URL = withBasePath("/models/city.glb");
 /** Bloom picks up only what is brighter than this (before tone mapping): emissive surfaces. */
@@ -22,6 +23,8 @@ const CARD_CYAN = "#2fd4ff";
 const STEM_GLOW = new THREE.Color(0.25, 1.1, 1.6);
 const DOT_GLOW = new THREE.Color(0.6, 2.2, 3);
 const ICE = "#5fd6ff";
+/** The square base the block stands on (model units): centre on x/z, half its side, underside. */
+const SLAB = { center: [10, 25] as [number, number], half: 68, bottom: -4 };
 
 export type Pointer = { x: number; y: number };
 /** Screen position of the open zone's billboard, for the leader line to its panel. */
@@ -35,6 +38,8 @@ type Props = {
   pointerRef: MutableRefObject<Pointer>;
   kickRef: MutableRefObject<(() => void) | null>;
   anchorRef: MutableRefObject<AnchorFn | null>;
+  /** Set by the canvas: puts the free camera back on the overview. */
+  resetRef: MutableRefObject<(() => void) | null>;
   compact: boolean;
   reducedMotion: boolean;
   onReady: () => void;
@@ -46,6 +51,7 @@ type Props = {
  */
 export default function CityWorldCanvas(props: Props) {
   const { compact, reducedMotion } = props;
+  const navRef = useRef<Nav>(makeNav());
   // Drifting particles need every frame; with reduced motion they hold still and the
   // canvas only draws when the camera moves.
   const animate = !reducedMotion;
@@ -55,31 +61,33 @@ export default function CityWorldCanvas(props: Props) {
       frameloop={animate ? "always" : "demand"}
       camera={{ position: OVERVIEW.p, fov: OVERVIEW.fov, near: 1, far: 1600 }}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
-      onCreated={({ gl, scene }) => {
+      onCreated={({ gl, scene, camera }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 0.9;
-        scene.fog = new THREE.FogExp2(FOG, 0.0011);
+        gl.toneMappingExposure = 1;
+        scene.fog = new THREE.FogExp2(FOG, 0.0008);
+        camera.layers.enable(SKY_LAYER);
       }}
       onPointerMissed={() => props.onHover(null)}
     >
-      {/* dim cool fill; the lit windows and lamps do most of the lighting */}
-      <hemisphereLight args={["#4a6fa8", "#04060a", 1.1]} />
+      {/* blue night fill from the nebula; the lit windows and lamps do most of the lighting */}
+      <hemisphereLight args={["#4f7bd0", "#050c1c", 1.15]} />
       {/* cool moonlight from behind the towers, for blue rim light on roofs and edges */}
-      <directionalLight position={[180, 240, 200]} intensity={1.3} color="#8fb4ff" />
-      {/* soft key from the camera side so facades keep their colour */}
-      <directionalLight position={[-160, 160, -140]} intensity={0.95} color="#c9d8ff" />
+      <directionalLight position={[180, 240, 200]} intensity={1.6} color="#7fa8ff" />
+      {/* soft key from the camera side, high up, so facades keep their colour */}
+      <directionalLight position={[-160, 260, -140]} intensity={1.05} color="#cfdcff" />
       <Backdrop compact={compact} />
-      <Halo center={[12, 28, 24]} radius={150} />
+      <BaseGlow center={SLAB.center} half={SLAB.half} bottom={SLAB.bottom} />
       {/* mirror pass draws the city twice: desktop only */}
-      {!compact && <WetGround x0={-55} x1={74} z0={-40} z1={90} y={0.03} strength={0.45} />}
+      {!compact && <WetGround x0={-55} x1={74} z0={-40} z1={90} y={0.03} strength={0.55} />}
       <Motes count={compact ? 900 : 2200} animate={animate} />
       <Sparks active={props.active} hovered={props.hovered} animate={animate} />
-      <Rig {...props} />
+      <Navigator navRef={navRef} locked={props.active !== null} hovered={props.hovered !== null} />
+      <Rig {...props} navRef={navRef} />
       {/* softer up close, where lit windows fill the screen */}
       <Glow strength={(compact ? 0.72 : 0.95) * (props.active ? 0.55 : 1)} radius={0.6} threshold={BLOOM_THRESHOLD} />
       <Suspense fallback={null}>
         <City onReady={props.onReady} />
-        <Zones {...props} />
+        <Zones {...props} navRef={navRef} />
       </Suspense>
     </Canvas>
   );
@@ -110,7 +118,9 @@ function City({ onReady }: { onReady: () => void }) {
 /*  Zones: click volume, hover outline and billboard per building       */
 /* ------------------------------------------------------------------ */
 
-function Zones({ active, hovered, onHover, onSelect }: Props) {
+type NavProps = { navRef: MutableRefObject<Nav> };
+
+function Zones({ active, hovered, onHover, onSelect, navRef }: Props & NavProps) {
   const fonts = useFontsReady();
   return (
     <>
@@ -123,6 +133,7 @@ function Zones({ active, hovered, onHover, onSelect }: Props) {
           fonts={fonts}
           onHover={onHover}
           onSelect={onSelect}
+          navRef={navRef}
         />
       ))}
     </>
@@ -148,7 +159,8 @@ function ZoneObject({
   fonts,
   onHover,
   onSelect,
-}: {
+  navRef,
+}: NavProps & {
   zone: Zone;
   lit: boolean;
   hovered: boolean;
@@ -163,12 +175,14 @@ function ZoneObject({
   const handlers = {
     onPointerOver: (e: ThreeEvent<PointerEvent>) => {
       e.stopPropagation();
-      onHover(z.id);
+      // sweeping across buildings while orbiting shouldn't light them up
+      if (!navRef.current.dragging) onHover(z.id);
     },
     onPointerOut: () => onHover(null),
     onClick: (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation();
-      onSelect(z.id);
+      // the end of a drag is not a click
+      if (navRef.current.moved <= CLICK_SLOP) onSelect(z.id);
     },
   };
 
@@ -334,8 +348,13 @@ function Billboard({ zone: z, lit, fonts, handlers }: { zone: Zone; lit: boolean
   const ch = h * CARD_SCALE;
   // a thin glowing stem from the card down to the roof, with a light where it lands
   const stem = Math.max(0, p[1] - ch / 2 - z.roof);
+  const ref = useRef<THREE.Group>(null);
+  // turn to face the camera (about Y only), so the card reads from any side
+  useFrame(({ camera }) => {
+    if (ref.current) ref.current.rotation.y = Math.atan2(camera.position.x - p[0], camera.position.z - p[2]);
+  });
   return (
-    <group position={p} rotation-y={boardYaw(z)} {...handlers}>
+    <group ref={ref} position={p} {...handlers}>
       <mesh renderOrder={5}>
         <planeGeometry args={[cw, ch]} />
         <meshBasicMaterial map={textures[lit ? 1 : 0]} color={BOARD_GAIN} transparent depthWrite={false} toneMapped={false} fog={false} />
@@ -368,7 +387,7 @@ const tmp = {
   anchor: new THREE.Vector3(),
 };
 
-function Rig({ active, pointerRef, kickRef, anchorRef, compact, reducedMotion }: Props) {
+function Rig({ active, pointerRef, kickRef, anchorRef, resetRef, compact, reducedMotion, navRef }: Props & NavProps) {
   const invalidate = useThree((s) => s.invalidate);
   const cur = useRef<{ pos: THREE.Vector3; look: THREE.Vector3; sx: number; sy: number } | null>(null);
 
@@ -379,19 +398,35 @@ function Rig({ active, pointerRef, kickRef, anchorRef, compact, reducedMotion }:
     };
   }, [kickRef, invalidate]);
 
+  useEffect(() => {
+    resetRef.current = () => {
+      resetNav(navRef.current);
+      invalidate();
+    };
+    return () => {
+      resetRef.current = null;
+    };
+  }, [resetRef, navRef, invalidate]);
+
   // A new destination needs a frame to start the flight.
   useEffect(() => invalidate(), [active, compact, invalidate]);
 
   useFrame(({ camera, size }, dt) => {
     const cam = camera as THREE.PerspectiveCamera;
     const zone = zoneById(active);
-    const view = zone ? zoneView(zone) : OVERVIEW;
-    const pos = tmp.pos.set(...view.p);
-    const look = tmp.look.set(...view.t);
-    // On phones the building shares the screen with a bottom sheet: step back so it fits.
-    if (zone && compact) pos.sub(look).multiplyScalar(1.3).add(look);
+    const nav = navRef.current;
+    const pos = tmp.pos;
+    const look = tmp.look;
+    if (zone) {
+      const view = zoneView(zone);
+      pos.set(...view.p);
+      look.set(...view.t);
+      // On phones the building shares the screen with a bottom sheet: step back so it fits.
+      if (compact) pos.sub(look).multiplyScalar(1.3).add(look);
+    } else navView(nav, tmp);
 
-    if (!reducedMotion) {
+    // Parallax only while a building is open; over the city the mouse steers the camera.
+    if (zone && !reducedMotion) {
       const ptr = pointerRef.current;
       const dist = pos.distanceTo(look);
       tmp.right.subVectors(look, pos).cross(tmp.up).normalize();
@@ -406,7 +441,9 @@ function Rig({ active, pointerRef, kickRef, anchorRef, compact, reducedMotion }:
 
     if (!cur.current) cur.current = { pos: pos.clone(), look: look.clone(), sx, sy };
     const c = cur.current;
-    const k = reducedMotion ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 2.6);
+    // follow the user's hand closely; fly between views slowly
+    const rate = !zone && isSteering(nav) ? 12 : 2.6;
+    const k = reducedMotion ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * rate);
     c.pos.lerp(pos, k);
     c.look.lerp(look, k);
     c.sx += (sx - c.sx) * k;
